@@ -38,11 +38,27 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private var pendingWake = false
+    private var offline = false
+
+    companion object { @Volatile var inst: MainActivity? = null }
+
+    /** wake word while app is alive: start voice WITHOUT bringing the app to front */
+    fun wakeInBackground() { runOnUiThread { try { web.evaluateJavascript("var b=document.getElementById('bgo');if(b&&document.body.dataset.m!=='live')b.click();", null) } catch (e: Exception) { } } }
 
     private fun fireVoice(delay: Long) {
         Handler(Looper.getMainLooper()).postDelayed({
             web.evaluateJavascript("var b=document.getElementById('bgo');if(b)b.click();", null)
         }, delay)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (offline) { offline = false; retried = false; resolveAndLoad(false) }
+    }
+
+    override fun onDestroy() {
+        if (inst === this) inst = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -51,7 +67,19 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra("wake", false) == true) fireVoice(300)
     }
 
+    private fun showOffline() {
+        offline = true
+        val h = "<html><body style='background:#000;color:#ece9e3;font-family:sans-serif;text-align:center;padding:60px 24px'><h2 style='font-weight:500'>AXINUS server offline</h2><p style='color:#a39e96;line-height:1.6'>Colab runtime band ho gaya hai.<br>Colab me loader cell chalao. App khud naya URL utha lega.</p><p><a href='javascript:AXAND.retry()' style='display:inline-block;margin-top:18px;padding:12px 26px;border-radius:24px;background:#ece9e3;color:#000;text-decoration:none'>Retry</a></p><p style='margin-top:30px'><a href='javascript:AXAND.setup()' style='color:#a39e96'>Change code / URL</a></p></body></html>"
+        web.loadDataWithBaseURL("https://axinus.local/", h, "text/html", "utf-8", null)
+    }
+
     inner class Bridge {
+        @JavascriptInterface
+        fun retry() { runOnUiThread { offline = false; retried = false; resolveAndLoad(false) } }
+
+        @JavascriptInterface
+        fun setup() { runOnUiThread { askUrl() } }
+
         @JavascriptInterface
         fun wakeOn(): Boolean = WakeService.inst?.listening == true
 
@@ -137,6 +165,7 @@ class MainActivity : AppCompatActivity() {
                 if (req?.isForMainFrame == true) resolveAndLoad(true)
             }
             override fun onPageFinished(view: WebView?, url: String?) {
+                if (url != null && url.startsWith("http") && !url.contains("axinus.local")) retried = false
                 if (pendingWake) { pendingWake = false; fireVoice(1500) }
             }
         }
@@ -177,6 +206,7 @@ class MainActivity : AppCompatActivity() {
 
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         val saved = getSharedPreferences("axinus", MODE_PRIVATE).getString("url", "") ?: ""
+        inst = this
         val code = getSharedPreferences("axinus", MODE_PRIVATE).getString("code", "") ?: ""
         if (intent?.getBooleanExtra("wake", false) == true) pendingWake = true
         if (saved.startsWith("http") || code.isNotEmpty()) resolveAndLoad(false) else askUrl()
@@ -188,7 +218,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("axinus", MODE_PRIVATE)
         val code = prefs.getString("code", "") ?: ""
         val saved = prefs.getString("url", "") ?: ""
-        if (isError) { if (retried || code.isEmpty()) return; retried = true }
+        if (isError) { if (retried) { runOnUiThread { showOffline() }; return }; retried = true }
         Thread {
             var u = ""
             if (code.isNotEmpty()) {
@@ -206,7 +236,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (u.startsWith("http")) {
                     prefs.edit().putString("url", u).apply()
-                    if (isError && u == web.url?.trimEnd('/')) return@runOnUiThread
                     web.loadUrl(u)
                 } else askUrl()
             }

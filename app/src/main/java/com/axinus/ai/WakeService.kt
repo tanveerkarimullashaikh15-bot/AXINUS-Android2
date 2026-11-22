@@ -149,6 +149,8 @@ class WakeService : Service() {
         try { sp?.stop(); sp?.shutdown() } catch (e: Exception) { }
         sp = null
         listening = false
+        val ma = MainActivity.inst
+        if (ma != null) { ma.wakeInBackground(); return }
         val i = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("wake", true)
