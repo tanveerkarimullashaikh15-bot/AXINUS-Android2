@@ -165,7 +165,14 @@ class MainActivity : AppCompatActivity() {
                 if (req?.isForMainFrame == true) resolveAndLoad(true)
             }
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (url != null && url.startsWith("http") && !url.contains("axinus.local")) retried = false
+                if (url != null && url.startsWith("http") && !url.contains("axinus.local")) {
+                    view?.evaluateJavascript("(document.title||'')") { r ->
+                        val t = r ?: ""
+                        if (t.contains("Cloudflare") || t.contains("Error 10") || t.contains("Error 5")) {
+                            if (!retried) { retried = true; resolveAndLoad(false) } else showOffline()
+                        } else retried = false
+                    }
+                }
                 if (pendingWake) { pendingWake = false; fireVoice(1500) }
             }
         }
