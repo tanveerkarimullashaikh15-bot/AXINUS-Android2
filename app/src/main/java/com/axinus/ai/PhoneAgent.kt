@@ -181,7 +181,7 @@ object PhoneAgent {
             "type" -> { val x = s.typeFocused(q, r.optBoolean("submit")); if (x.startsWith("ok")) "Done: '$q' type kar diya." else "Not completed: $x" }
             "click_text" -> { val x = s.clickText(listOf(q), false); if (x == "ok") "Done: '$q' par tap kiya." else if (x.startsWith("BLOCKED")) x else "Not completed: $x" }
             "look" -> { val b = s.shotB64(); if (b.startsWith("ERR")) "Not completed: " + b.removePrefix("ERR: ") else { payload = b; "Done: screenshot liya." } }
-            "sys", "volume", "torch", "toggle", "clip_get", "clip_set", "notifs", "notif_reply" -> {
+            "sys", "volume", "torch", "toggle", "brightness", "open_url", "clip_get", "clip_set", "notifs", "notif_reply" -> {
                 val x = SysTools.run(s, r.optString("k"), r)
                 payload = SysTools.data
                 if (r.optString("k") == "notif_reply" && x != null && x.startsWith("Done")) { pending = "reply"; pendingT = System.currentTimeMillis() }

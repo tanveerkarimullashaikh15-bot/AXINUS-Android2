@@ -84,6 +84,21 @@ object SysTools {
                 }
                 "Done: volume $q kar diya."
             }
+            "brightness" -> {
+                if (!Settings.System.canWrite(s)) {
+                    try { s.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + s.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                    return "Not completed: 'Modify system settings' allow nahi hai. Settings khuli hai, AXINUS ko allow karke dobara bolo."
+                }
+                val pct = q.filter { it.isDigit() }.toIntOrNull() ?: return "Not completed: brightness percent batao (0-100)."
+                Settings.System.putInt(s.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+                Settings.System.putInt(s.contentResolver, Settings.System.SCREEN_BRIGHTNESS, pct.coerceIn(1, 100) * 255 / 100)
+                "Done: brightness $pct% kar di."
+            }
+            "open_url" -> {
+                if (!(q.startsWith("https://") || q.startsWith("http://") || q.startsWith("geo:") || q.startsWith("google.navigation:"))) return "Not completed: sirf http/https/geo link allowed."
+                try { s.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(q)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(1200); "Done: link khul gaya." }
+                catch (e: Exception) { "Not completed: link nahi khula." }
+            }
             "torch" -> {
                 val on = q != "off"
                 val cm = s.getSystemService(Context.CAMERA_SERVICE) as CameraManager
