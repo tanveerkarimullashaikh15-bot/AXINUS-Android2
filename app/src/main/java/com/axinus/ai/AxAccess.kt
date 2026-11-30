@@ -115,14 +115,17 @@ class AxAccess : AccessibilityService() {
         val list = ArrayList<AccessibilityNodeInfo>()
         val arr = JSONArray()
         fun walk(n: AccessibilityNodeInfo, d: Int) {
-            if (d > 40 || list.size >= 70) return
+            if (d > 40 || list.size >= 140) return
             if (n.isVisibleToUser && !n.isPassword) {
-                val t = (n.text?.toString() ?: n.contentDescription?.toString() ?: "").take(60)
+                val t0 = (n.text?.toString() ?: n.contentDescription?.toString() ?: "")
+                val t = (if (t0.isEmpty() && n.isClickable) childText(n, 0) else t0).take(80)
                 if (t.isNotEmpty() || n.isClickable || n.isEditable) {
                     val r = Rect()
                     n.getBoundsInScreen(r)
                     list.add(n)
                     val o = JSONObject().put("i", list.size - 1).put("t", t)
+                    val dmw = resources.displayMetrics.widthPixels; val dmh = resources.displayMetrics.heightPixels
+                    if (dmw > 0 && dmh > 0) o.put("x", r.centerX() * 1000 / dmw).put("y", r.centerY() * 1000 / dmh)
                     if (n.isClickable) o.put("c", 1)
                     if (n.isEditable) o.put("e", 1)
                     if (n.isScrollable) o.put("s", 1)
@@ -137,6 +140,18 @@ class AxAccess : AccessibilityService() {
         walk(root, 0)
         nodes = list
         return JSONObject().put("pkg", root.packageName?.toString() ?: "").put("items", arr).toString()
+    }
+
+    private fun childText(n: AccessibilityNodeInfo, d: Int): String {
+        if (d > 3) return ""
+        val sb = StringBuilder()
+        for (k in 0 until n.childCount) {
+            val c = n.getChild(k) ?: continue
+            val x = c.text?.toString() ?: c.contentDescription?.toString() ?: ""
+            if (x.isNotEmpty()) sb.append(x).append(" | ") else sb.append(childText(c, d + 1))
+            if (sb.length > 70) break
+        }
+        return sb.toString().trim().trimEnd('|').trim()
     }
 
     fun currentPkg(): String = rootInActiveWindow?.packageName?.toString() ?: ""
@@ -271,6 +286,7 @@ class AxAccess : AccessibilityService() {
                 "back" -> if (performGlobalAction(GLOBAL_ACTION_BACK)) "ok" else "back failed"
                 "home" -> if (performGlobalAction(GLOBAL_ACTION_HOME)) "ok" else "home failed"
                 "wait" -> "ok"
+                "tap" -> tapNorm(o.optInt("x"), o.optInt("y"), false)
                 else -> "unknown action"
             }
         } catch (e: Exception) {

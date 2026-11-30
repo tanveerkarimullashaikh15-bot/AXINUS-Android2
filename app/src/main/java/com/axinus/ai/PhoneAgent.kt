@@ -165,6 +165,7 @@ object PhoneAgent {
             "type" -> { val x = s.typeFocused(q, r.optBoolean("submit")); if (x.startsWith("ok")) "Done: '$q' type kar diya." else "Not completed: $x" }
             "click_text" -> { val x = s.clickText(listOf(q), false); if (x == "ok") "Done: '$q' par tap kiya." else if (x.startsWith("BLOCKED")) x else "Not completed: $x" }
             "look" -> { val b = s.shotB64(); if (b.startsWith("ERR")) "Not completed: " + b.removePrefix("ERR: ") else { payload = b; "Done: screenshot liya." } }
+            "read_screen" -> { payload = s.screen(); "Done: screen padh li." }
             "tap_xy" -> { val x = s.tapNorm(r.optInt("x"), r.optInt("y"), false); if (x == "ok") "Done: screen par tap kiya." else if (x.startsWith("BLOCKED")) x else "Not completed: $x" }
             "calllog" -> { val l = callLog(s, r.optInt("n", 15)); if (l.isEmpty()) "Not completed: Call log permission nahi hai. App settings me Call logs allow karo." else { payload = l; "Done: call log mila." } }
             "split_screen" -> if (s.splitScreen()) "Done: split screen toggle kiya." else "Not completed: split screen nahi ho paya."
@@ -203,7 +204,7 @@ object PhoneAgent {
                 finish(s, id, "Sir, ruk gaya. " + r.removePrefix("BLOCKED: "))
                 return
             }
-            val w = when (a.optString("a")) { "open" -> 1100L; "type" -> 250L; "scroll" -> 450L; "click" -> 600L; else -> 450L }
+            val w = when (a.optString("a")) { "open" -> 1100L; "type" -> 250L; "scroll" -> 450L; "click" -> 600L; "tap" -> 600L; else -> 450L }
             try { Thread.sleep(w) } catch (e: InterruptedException) { return }
         }
         finish(s, id, "Sir, 18 steps me kaam poora nahi hua, rok diya.")
