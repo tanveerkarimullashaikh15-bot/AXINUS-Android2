@@ -169,6 +169,7 @@ object PhoneAgent {
                 pending = ""
                 when (p) {
                     "send" -> { val x = s.clickText(listOf("send"), true); if (x == "ok") { returnBack(s); "Done: message bhej diya, aapki pichli app wapas khol di." } else "Not completed: Send nahi dab paya ($x). Aap khud dabao." }
+                    "reply" -> SysTools.sendReply(s)
                     "call" -> { val x = s.clickText(listOf("call", "dial", "voice call", "audio call"), true); if (x == "ok") "Done: call laga diya." else "Not completed: Call button nahi mila ($x). Aap khud dabao." }
                     else -> "Not completed: koi pending message/call nahi hai."
                 }
@@ -180,6 +181,12 @@ object PhoneAgent {
             "type" -> { val x = s.typeFocused(q, r.optBoolean("submit")); if (x.startsWith("ok")) "Done: '$q' type kar diya." else "Not completed: $x" }
             "click_text" -> { val x = s.clickText(listOf(q), false); if (x == "ok") "Done: '$q' par tap kiya." else if (x.startsWith("BLOCKED")) x else "Not completed: $x" }
             "look" -> { val b = s.shotB64(); if (b.startsWith("ERR")) "Not completed: " + b.removePrefix("ERR: ") else { payload = b; "Done: screenshot liya." } }
+            "sys", "volume", "torch", "toggle", "clip_get", "clip_set", "notifs", "notif_reply" -> {
+                val x = SysTools.run(s, r.optString("k"), r)
+                payload = SysTools.data
+                if (r.optString("k") == "notif_reply" && x != null && x.startsWith("Done")) { pending = "reply"; pendingT = System.currentTimeMillis() }
+                x
+            }
             "read_screen" -> { payload = s.screen(); "Done: screen padh li." }
             "tap_xy" -> { val x = s.tapNorm(r.optInt("x"), r.optInt("y"), false); if (x == "ok") "Done: screen par tap kiya." else if (x.startsWith("BLOCKED")) x else "Not completed: $x" }
             "calllog" -> { val l = callLog(s, r.optInt("n", 15)); if (l.isEmpty()) "Not completed: Call log permission nahi hai. App settings me Call logs allow karo." else { payload = l; "Done: call log mila." } }
