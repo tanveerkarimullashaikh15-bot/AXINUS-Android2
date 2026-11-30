@@ -122,6 +122,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun autoReplyOn(): Boolean = CallMsg.prefs(this@MainActivity).getBoolean("autoreply", false)
+
+        @JavascriptInterface
+        fun setAutoReply(on: Boolean, text: String) {
+            CallMsg.prefs(this@MainActivity).edit().putBoolean("autoreply", on).putString("ar_text", text).apply()
+            if (on) runOnUiThread {
+                val need = arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS).filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 22)
+            }
+        }
+
+        @JavascriptInterface
         fun accessEnabled(): Boolean = AxAccess.inst != null
 
         @JavascriptInterface
