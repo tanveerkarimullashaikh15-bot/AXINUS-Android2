@@ -90,6 +90,19 @@ object PhoneAgent {
 
     @Volatile private var pending = ""
     @Volatile private var pendingT = 0L
+    @Volatile private var prevPkg = ""
+
+    /** after a WhatsApp send/cancel, bring the user's previous app back so their work is not disturbed */
+    private fun returnBack(s: AxAccess) {
+        val p = prevPkg; prevPkg = ""
+        if (p.isEmpty()) return
+        try {
+            Thread.sleep(900)
+            val i = s.packageManager.getLaunchIntentForPackage(p) ?: return
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            s.startActivity(i)
+        } catch (e: Exception) { }
+    }
 
     private fun contactNum(c: Context, name: String): String? {
         if (name.isBlank() || c.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
@@ -138,6 +151,8 @@ object PhoneAgent {
                     "Done: Dialer me +$num aa gaya. Call lagane ke liye 'haan, call karo' boliye, cancel ke liye 'nahi'."
                 } else {
                     val msg = r.optString("text")
+                    val cp = s.currentPkg()
+                    prevPkg = if (cp.isEmpty() || cp.contains("whatsapp") || cp == s.packageName) "" else cp
                     val u = Uri.parse("https://wa.me/$num?text=" + Uri.encode(msg))
                     var ok = launch(s, Intent(Intent.ACTION_VIEW, u).setPackage("com.whatsapp"))
                     if (!ok) ok = launch(s, Intent(Intent.ACTION_VIEW, u).setPackage("com.whatsapp.w4b"))
@@ -153,12 +168,12 @@ object PhoneAgent {
                 val p = if (System.currentTimeMillis() - pendingT < 180000) pending else ""
                 pending = ""
                 when (p) {
-                    "send" -> { val x = s.clickText(listOf("send"), true); if (x == "ok") "Done: message bhej diya." else "Not completed: Send nahi dab paya ($x). Aap khud dabao." }
+                    "send" -> { val x = s.clickText(listOf("send"), true); if (x == "ok") { returnBack(s); "Done: message bhej diya, aapki pichli app wapas khol di." } else "Not completed: Send nahi dab paya ($x). Aap khud dabao." }
                     "call" -> { val x = s.clickText(listOf("call", "dial", "voice call", "audio call"), true); if (x == "ok") "Done: call laga diya." else "Not completed: Call button nahi mila ($x). Aap khud dabao." }
                     else -> "Not completed: koi pending message/call nahi hai."
                 }
             }
-            "deny" -> { pending = ""; s.act(JSONObject().put("a", "back")); "Done: cancel kar diya, kuch nahi bheja." }
+            "deny" -> { pending = ""; s.act(JSONObject().put("a", "back")); returnBack(s); "Done: cancel kar diya, kuch nahi bheja." }
             "scroll" -> { val x = s.act(JSONObject().put("a", "scroll").put("d", r.optString("d", "down"))); if (x == "ok") "Done: scroll ho gaya." else "Not completed: $x" }
             "back" -> { s.act(JSONObject().put("a", "back")); "Done: back ho gaya." }
             "home" -> { s.act(JSONObject().put("a", "home")); "Done: home par aa gaya." }
