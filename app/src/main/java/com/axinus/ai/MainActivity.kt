@@ -228,7 +228,37 @@ class MainActivity : AppCompatActivity() {
         inst = this
         val code = getSharedPreferences("axinus", MODE_PRIVATE).getString("code", "") ?: ""
         if (intent?.getBooleanExtra("wake", false) == true) pendingWake = true
+        val fp = getSharedPreferences("axinus", MODE_PRIVATE)
+        if ((fp.getString("fam_token", "") ?: "").isNotEmpty() && saved.isEmpty() && code.isEmpty()) { showFamily(); return }
         if (saved.startsWith("http") || code.isNotEmpty()) resolveAndLoad(false) else askUrl()
+    }
+
+    /** Family member phone: simple consent screen, no AXINUS access. */
+    private fun showFamily() {
+        val ctx = this
+        val box = android.widget.LinearLayout(ctx)
+        box.orientation = android.widget.LinearLayout.VERTICAL
+        box.setPadding(48, 96, 48, 48)
+        val tv = android.widget.TextView(ctx)
+        tv.textSize = 17f
+        tv.text = "AXINUS Family\n\nThis phone shares its location with your family (Tanveer) for safety. A notification stays visible while sharing is ON, and you can stop it any time."
+        box.addView(tv)
+        val on = android.widget.Button(ctx); on.text = "Start / resume sharing"
+        on.setOnClickListener {
+            val need = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
+            if (need.isNotEmpty()) { requestPermissions(need.toTypedArray(), 31); return@setOnClickListener }
+            if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                android.widget.Toast.makeText(ctx, "Choose: Allow all the time", android.widget.Toast.LENGTH_LONG).show()
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 32); return@setOnClickListener
+            }
+            ContextCompat.startForegroundService(ctx, Intent(ctx, FamService::class.java))
+            android.widget.Toast.makeText(ctx, "Location sharing ON", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        box.addView(on)
+        val off = android.widget.Button(ctx); off.text = "Stop sharing"
+        off.setOnClickListener { startService(Intent(ctx, FamService::class.java).setAction("stop")); android.widget.Toast.makeText(ctx, "Sharing stopped", android.widget.Toast.LENGTH_SHORT).show() }
+        box.addView(off)
+        setContentView(box)
     }
 
     private var retried = false
@@ -272,6 +302,10 @@ class MainActivity : AppCompatActivity() {
             .setCancelable(false)
             .setPositiveButton("Open") { _, _ ->
                 val u = input.text.toString().trim()
+                if (u.startsWith("FAM:")) {
+                    val parts = u.split(":")
+                    if (parts.size >= 3) { prefs.edit().putString("fam_code", parts[1]).putString("fam_token", parts[2]).apply(); showFamily(); return@setPositiveButton }
+                }
                 if (u.startsWith("http")) prefs.edit().putString("url", u).remove("code").apply()
                 else prefs.edit().putString("code", u).apply()
                 retried = false
