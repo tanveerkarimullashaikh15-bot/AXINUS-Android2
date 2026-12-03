@@ -70,7 +70,7 @@ class FamService : Service(), LocationListener {
         try { m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 30000L, 30f, this) } catch (e: Exception) { }
         try {
             val l = m.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: m.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            if (l != null) push(l)
+            if (l != null && System.currentTimeMillis() - l.time < 120000L && l.accuracy < 150f) push(l)
         } catch (e: Exception) { }
     }
 
@@ -95,8 +95,11 @@ class FamService : Service(), LocationListener {
         return base
     }
 
+    private var lastGood = 0L
     private fun push(l: Location) {
         val now = System.currentTimeMillis()
+        if (l.accuracy <= 100f) lastGood = now
+        else if (now - lastGood < 180000L || l.accuracy > 1500f) return
         if (now - lastPush < 15000L) return
         lastPush = now
         val p = getSharedPreferences("axinus", MODE_PRIVATE)
