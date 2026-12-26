@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
         web.addJavascriptInterface(Bridge(), "AXAND")
         web.webViewClient = object : WebViewClient() {
             override fun onReceivedError(view: WebView?, req: WebResourceRequest?, err: WebResourceError?) {
-                if (req?.isForMainFrame == true) resolveAndLoad(true)
+                if (req?.isForMainFrame == true) retryLater()
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (url != null && url.startsWith("http") && !url.contains("axinus.local")) {
@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
                         val t = r ?: ""
                         if (t.contains("Cloudflare") || t.contains("Error 10") || t.contains("Error 5")) {
                             if (!retried) { retried = true; resolveAndLoad(false) } else showOffline()
-                        } else retried = false
+                        } else { retried = false; errN = 0 }
                     }
                 }
                 if (pendingWake) { pendingWake = false; fireVoice(1500) }
@@ -262,6 +262,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var retried = false
+    private var errN = 0
+    /** New quick-tunnel hostnames can take up to a minute to resolve (ERR_NAME_NOT_RESOLVED). Re-fetch the URL and retry with backoff instead of giving up. */
+    private fun retryLater() {
+        errN++
+        if (errN > 10) { errN = 0; runOnUiThread { showOffline() }; return }
+        web.postDelayed({ resolveAndLoad(false) }, 3000L + errN * 1500L)
+    }
     /** Auto URL: server publishes its fresh tunnel URL to ntfy topic = code. Falls back to saved URL. */
     private fun resolveAndLoad(isError: Boolean) {
         val prefs = getSharedPreferences("axinus", MODE_PRIVATE)
