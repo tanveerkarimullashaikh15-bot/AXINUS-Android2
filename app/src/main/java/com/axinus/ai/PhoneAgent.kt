@@ -207,10 +207,20 @@ object PhoneAgent {
                 return
             }
             val screen = s.screen()
-            val a = try {
-                call(s, "phone_step", JSONArray().put(goal).put(screen).put(hist.takeLast(6).joinToString("\n")))
+            val hs = hist.takeLast(6).joinToString("\n")
+            var a = try {
+                call(s, "phone_step", JSONArray().put(goal).put(screen).put(hs).put(""))
             } catch (e: Exception) {
                 null
+            }
+            if (a != null && a.optString("a") == "need_shot") {
+                // server wants to SEE the screen (Atlas-style): send a screenshot, or NOSHOT so it falls back to the text path
+                val b = try { s.shotB64() } catch (e: Exception) { "ERR" }
+                a = try {
+                    call(s, "phone_step", JSONArray().put(goal).put(screen).put(hs).put(if (b.startsWith("ERR")) "NOSHOT" else b))
+                } catch (e: Exception) {
+                    null
+                }
             }
             if (a == null) {
                 finish(s, id, "Sir, server se jawab nahi aaya, kaam adhura hai.")
