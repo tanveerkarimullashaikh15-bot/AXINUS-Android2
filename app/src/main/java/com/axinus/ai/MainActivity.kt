@@ -281,9 +281,9 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val c = java.net.URL("https://ntfy.sh/" + code + "/json?poll=1&since=24h").openConnection() as java.net.HttpURLConnection
                     c.connectTimeout = 6000; c.readTimeout = 8000
-                    val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life").containsMatchIn(it) }
+                    val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life|ngrok").containsMatchIn(it) }
                     if (last != null) {
-                        val m = Regex("https://[a-z0-9.-]+\\.(trycloudflare\\.com|lhr\\.life)").find(last)
+                        val m = Regex("https://[a-z0-9.-]+\\.(trycloudflare\\.com|lhr\\.life|ngrok[a-z-]*\\.(app|dev|io))").find(last)
                         if (m != null) u = m.value
                     }
                 } catch (e: Exception) { }
@@ -292,7 +292,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (u.startsWith("http")) {
                     prefs.edit().putString("url", u).apply()
-                    web.loadUrl(u)
+                    web.loadUrl(u, mapOf("ngrok-skip-browser-warning" to "true"))
                 } else askUrl()
             }
         }.start()

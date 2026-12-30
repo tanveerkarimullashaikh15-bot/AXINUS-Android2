@@ -88,8 +88,8 @@ class FamService : Service(), LocationListener {
         try {
             val c = URL("https://ntfy.sh/" + code + "/json?poll=1&since=24h").openConnection() as HttpURLConnection
             c.connectTimeout = 6000; c.readTimeout = 8000
-            val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life").containsMatchIn(it) }
-            val m = if (last != null) Regex("https://[a-z0-9.-]+\\.(trycloudflare\\.com|lhr\\.life)").find(last) else null
+            val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life|ngrok").containsMatchIn(it) }
+            val m = if (last != null) Regex("https://[a-z0-9.-]+\\.(trycloudflare\\.com|lhr\\.life|ngrok[a-z-]*\\.(app|dev|io))").find(last) else null
             if (m != null) { base = m.value; baseT = System.currentTimeMillis() }
         } catch (e: Exception) { }
         return base
