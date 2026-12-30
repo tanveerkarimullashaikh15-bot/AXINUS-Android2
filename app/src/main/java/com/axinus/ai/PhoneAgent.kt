@@ -199,6 +199,7 @@ object PhoneAgent {
     private fun runGoal(s: AxAccess, id: String, goal: String) {
         val hist = ArrayList<String>()
         s.showCursor(true)
+        var wantShot = false
         for (step in 1..18) {
             if (!running) return
             val pkg = s.currentPkg().lowercase()
@@ -208,12 +209,14 @@ object PhoneAgent {
             }
             val screen = s.screen()
             val hs = hist.takeLast(6).joinToString("\n")
+            val sh0 = if (wantShot) (try { s.shotB64() } catch (e: Exception) { "ERR" }) else ""
             var a = try {
-                call(s, "phone_step", JSONArray().put(goal).put(screen).put(hs).put(""))
+                call(s, "phone_step", JSONArray().put(goal).put(screen).put(hs).put(if (sh0.startsWith("ERR")) "NOSHOT" else sh0))
             } catch (e: Exception) {
                 null
             }
             if (a != null && a.optString("a") == "need_shot") {
+                wantShot = true
                 // server wants to SEE the screen (Atlas-style): send a screenshot, or NOSHOT so it falls back to the text path
                 val b = try { s.shotB64() } catch (e: Exception) { "ERR" }
                 a = try {

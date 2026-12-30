@@ -129,6 +129,12 @@ class AxAccess : AccessibilityService() {
                     if (n.isClickable) o.put("c", 1)
                     if (n.isEditable) o.put("e", 1)
                     if (n.isScrollable) o.put("s", 1)
+                    if (dmw > 0 && dmh > 0) o.put("w", r.width() * 1000 / dmw).put("h", r.height() * 1000 / dmh)
+                    if (n.isChecked) o.put("k", 1)
+                    if (n.isSelected) o.put("sel", 1)
+                    if (Build.VERSION.SDK_INT >= 30) n.stateDescription?.toString()?.let { if (it.isNotEmpty()) o.put("st", it.take(30)) }
+                    n.viewIdResourceName?.substringAfter(":id/")?.let { o.put("r", it.take(40)) }
+                    n.collectionItemInfo?.let { o.put("rc", "" + it.rowIndex + "," + it.columnIndex) }
                     arr.put(o)
                 }
             }
@@ -181,9 +187,9 @@ class AxAccess : AccessibilityService() {
                         val hb = r.hardwareBuffer
                         val bm = Bitmap.wrapHardwareBuffer(hb, r.colorSpace)!!.copy(Bitmap.Config.ARGB_8888, false)
                         hb.close()
-                        val w = minOf(720, bm.width); val h = bm.height * w / bm.width
+                        val w = minOf(540, bm.width); val h = bm.height * w / bm.width
                         val sc = Bitmap.createScaledBitmap(bm, w, h, true)
-                        val bo = ByteArrayOutputStream(); sc.compress(Bitmap.CompressFormat.JPEG, 60, bo)
+                        val bo = ByteArrayOutputStream(); sc.compress(Bitmap.CompressFormat.JPEG, 55, bo)
                         out = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
                     } catch (e: Exception) { out = "ERR: " + e.message }
                     latch.countDown()
@@ -285,6 +291,7 @@ class AxAccess : AccessibilityService() {
                 }
                 "back" -> if (performGlobalAction(GLOBAL_ACTION_BACK)) "ok" else "back failed"
                 "home" -> if (performGlobalAction(GLOBAL_ACTION_HOME)) "ok" else "home failed"
+                "qs" -> if (performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) "ok" else "qs failed"
                 "wait" -> "ok"
                 "tap" -> tapNorm(o.optInt("x"), o.optInt("y"), false)
                 else -> "unknown action"
