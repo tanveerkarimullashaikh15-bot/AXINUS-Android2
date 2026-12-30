@@ -283,7 +283,7 @@ class MainActivity : AppCompatActivity() {
                     c.connectTimeout = 6000; c.readTimeout = 8000
                     val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life").containsMatchIn(it) }
                     if (last != null) {
-                        val m = Regex("https://[a-z0-9-]+\\.(trycloudflare\\.com|lhr\\.life)").find(last)
+                        val m = Regex("https://[a-z0-9.-]+\\.(trycloudflare\\.com|lhr\\.life)").find(last)
                         if (m != null) u = m.value
                     }
                 } catch (e: Exception) { }
