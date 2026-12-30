@@ -266,7 +266,7 @@ class MainActivity : AppCompatActivity() {
     /** New quick-tunnel hostnames can take up to a minute to resolve (ERR_NAME_NOT_RESOLVED). Re-fetch the URL and retry with backoff instead of giving up. */
     private fun retryLater() {
         errN++
-        if (errN > 10) { errN = 0; runOnUiThread { showOffline() }; return }
+        if (errN > 4) { errN = 0; runOnUiThread { showOffline() }; return }
         web.postDelayed({ resolveAndLoad(false) }, 3000L + errN * 1500L)
     }
     /** Auto URL: server publishes its fresh tunnel URL to ntfy topic = code. Falls back to saved URL. */
@@ -281,9 +281,9 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val c = java.net.URL("https://ntfy.sh/" + code + "/json?poll=1&since=24h").openConnection() as java.net.HttpURLConnection
                     c.connectTimeout = 6000; c.readTimeout = 8000
-                    val last = c.inputStream.bufferedReader().readLines().lastOrNull { it.contains("trycloudflare") }
+                    val last = c.inputStream.bufferedReader().readLines().lastOrNull { Regex("trycloudflare|lhr\\.life").containsMatchIn(it) }
                     if (last != null) {
-                        val m = Regex("https://[a-z0-9-]+\\.trycloudflare\\.com").find(last)
+                        val m = Regex("https://[a-z0-9-]+\\.(trycloudflare\\.com|lhr\\.life)").find(last)
                         if (m != null) u = m.value
                     }
                 } catch (e: Exception) { }
