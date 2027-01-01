@@ -93,6 +93,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun gestureOn(): Boolean = GestureService.running
+
+        @JavascriptInterface
+        fun gestureToggle() {
+            runOnUiThread {
+                if (GestureService.running) {
+                    startService(Intent(this@MainActivity, GestureService::class.java).setAction("stop"))
+                    return@runOnUiThread
+                }
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    Toast.makeText(this@MainActivity, "Camera permission do, phir Gesture dobara tap karo", Toast.LENGTH_LONG).show()
+                    requestPermissions(arrayOf(Manifest.permission.CAMERA), 41)
+                    return@runOnUiThread
+                }
+                ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, GestureService::class.java))
+            }
+        }
+
+        @JavascriptInterface
         fun voiceOn() {
             WakeService.inst?.pauseListen()
         }
