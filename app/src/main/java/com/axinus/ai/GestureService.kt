@@ -44,7 +44,7 @@ import kotlin.math.sqrt
 /**
  * Hand-gesture control. The FRONT camera is read on this phone only (nothing is saved or sent anywhere),
  * a visible notification stays while it runs, and it stops on screen-off, on the notification "Stop" button, or after 20 min without a gesture.
- * Gestures: hand UP = scroll up, hand DOWN = scroll down, fist = back, open palm held ~2 s = pause/play, thumbs-up = like (YouTube).
+ * Gestures: index finger pointing UP = scroll up, pointing DOWN = scroll down (repeats while held), fist = back, open palm held ~2 s = pause/play, thumbs-up = like (YouTube).
  */
 class GestureService : LifecycleService() {
     companion object {
@@ -165,7 +165,8 @@ class GestureService : LifecycleService() {
         val n = listOf(Pair(8, 6), Pair(12, 10), Pair(16, 14), Pair(20, 18)).count { ext(l, it.first, it.second) }
         val thumbExt = dist(l[4], l[17]) > dist(l[3], l[17]) * 1.08f
         val thumbUp = n == 0 && thumbExt && l[4].y() < l[3].y() - 0.02f && l[4].y() < l[5].y()
-        val pose = when { n >= 4 -> "open"; thumbUp -> "thumb"; n == 0 -> "fist"; else -> "other" }
+        val onlyIndex = ext(l, 8, 6) && !ext(l, 12, 10) && !ext(l, 16, 14) && !ext(l, 20, 18)
+        val pose = when { n >= 4 -> "open"; thumbUp -> "thumb"; n == 0 -> "fist"; onlyIndex -> "point"; else -> "other" }
         if (pose != curPose) { curPose = pose; poseSince = now; holdFired = false }
         val y = l[9].y()
         trail.add(Pair(now, y))
@@ -173,10 +174,12 @@ class GestureService : LifecycleService() {
         if (now < cool) return
         when (pose) {
             "open" -> {
-                val first = trail[0]; val dy = y - first.second
-                if (now - first.first >= 150 && abs(dy) > 0.2f) { trail.clear(); fire(if (dy < 0) "up" else "down"); return }
                 val mn = trail.minOf { it.second }; val mx = trail.maxOf { it.second }
                 if (!holdFired && now - poseSince > 2000 && mx - mn < 0.06f) { holdFired = true; fire("pause") }
+            }
+            "point" -> {   // index finger only: pointing UP = scroll up, pointing DOWN = scroll down (repeats while held)
+                val d = l[8].y() - l[5].y()
+                if (now - poseSince > 350 && abs(d) > 0.08f) fire(if (d < 0) "up" else "down")
             }
             "fist" -> if (!holdFired && now - poseSince > 500) { holdFired = true; fire("back") }
             "thumb" -> if (!holdFired && now - poseSince > 600) { holdFired = true; fire("like") }
