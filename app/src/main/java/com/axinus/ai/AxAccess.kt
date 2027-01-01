@@ -225,7 +225,11 @@ class AxAccess : AccessibilityService() {
     }
 
     private fun scrollNode(down: Boolean): Boolean {
-        val n = nodes.firstOrNull { it.isScrollable } ?: return false
+        // biggest scrollable area = the main feed (the first one is often a sideways chip row, which made "scroll up" do nothing)
+        val r = Rect()
+        val n = nodes.filter { it.isScrollable }.maxByOrNull { nd -> nd.getBoundsInScreen(r); r.width().toLong() * r.height() } ?: return false
+        val b = Rect(); n.getBoundsInScreen(b)
+        if (b.height() < b.width() / 2) return false
         val act = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         return n.performAction(act)
     }
