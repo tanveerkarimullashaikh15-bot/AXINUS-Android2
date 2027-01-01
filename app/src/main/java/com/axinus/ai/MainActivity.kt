@@ -93,6 +93,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun voiceOn() {
+            WakeService.inst?.pauseListen()
+        }
+
+        @JavascriptInterface
         fun voiceOff() {
             WakeService.inst?.startListening()
         }

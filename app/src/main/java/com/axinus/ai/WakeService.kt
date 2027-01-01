@@ -105,6 +105,13 @@ class WakeService : Service() {
         return if (ok.exists()) File(dir, "model") else { err("model files adhoore"); null }
     }
 
+    /** voice session (WebView mic) starts: release the mic so it is not shared with Vosk */
+    fun pauseListen() {
+        try { sp?.stop(); sp?.shutdown() } catch (e: Exception) { }
+        sp = null
+        listening = false
+    }
+
     fun startListening() {
         if (sp != null) { listening = true; return }
         if (loading) return
