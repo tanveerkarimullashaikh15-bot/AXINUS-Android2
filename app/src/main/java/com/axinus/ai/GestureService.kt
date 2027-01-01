@@ -107,21 +107,34 @@ class GestureService : LifecycleService() {
         } catch (e: Exception) { err("model download: " + (e.message ?: "")); f.delete(); null }
     }
 
+    private var lastNote = 0L
+    private fun note(text: String) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastNote < 800) return
+        lastNote = now
+        try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(9, buildNote(text)) } catch (e: Exception) { }
+    }
+
     private fun goForeground() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             nm.createNotificationChannel(NotificationChannel(CH, "AXINUS gesture mode", NotificationManager.IMPORTANCE_LOW))
         }
+        val n = buildNote("Front camera haath dekh raha hai (phone par hi, save/send nahi)")
+        if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) else startForeground(9, n)
+    }
+
+    private fun buildNote(text: String): android.app.Notification {
         val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 4, Intent(this, GestureService::class.java).setAction("stop"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, CH)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("AXINUS gesture mode ON")
-            .setContentText("Front camera haath dekh raha hai (phone par hi, save/send nahi)")
-            .setOngoing(true).setContentIntent(open)
+            .setContentText(text)
+            .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
             .setPriority(NotificationCompat.PRIORITY_LOW).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA) else startForeground(9, n)
+        return n
     }
 
     private fun startCamera() {
@@ -161,13 +174,14 @@ class GestureService : LifecycleService() {
     private fun ext(l: List<NormalizedLandmark>, tip: Int, pip: Int): Boolean = dist(l[0], l[tip]) > dist(l[0], l[pip]) * 1.12f
 
     private fun onHand(l: List<NormalizedLandmark>?, now: Long) {
-        if (l == null || l.size < 21) { curPose = ""; trail.clear(); return }
+        if (l == null || l.size < 21) { curPose = ""; trail.clear(); note("Haath nahi dikh raha (frame me lao, roshni check karo)"); return }
         val n = listOf(Pair(8, 6), Pair(12, 10), Pair(16, 14), Pair(20, 18)).count { ext(l, it.first, it.second) }
         val thumbExt = dist(l[4], l[17]) > dist(l[3], l[17]) * 1.08f
         val thumbUp = n == 0 && thumbExt && l[4].y() < l[3].y() - 0.02f && l[4].y() < l[5].y()
         val onlyIndex = ext(l, 8, 6) && !ext(l, 12, 10) && !ext(l, 16, 14) && !ext(l, 20, 18)
         val pose = when { n >= 4 -> "open"; thumbUp -> "thumb"; n == 0 -> "fist"; onlyIndex -> "point"; else -> "other" }
         if (pose != curPose) { curPose = pose; poseSince = now; holdFired = false }
+        note("Haath dikha: " + (when (pose) { "open" -> "khula haath"; "fist" -> "mutthi"; "point" -> "ek ungli"; "thumb" -> "thumbs-up"; else -> "koi sign nahi" }))
         val y = l[9].y()
         trail.add(Pair(now, y))
         while (trail.size > 1 && now - trail[0].first > 700) trail.removeAt(0)

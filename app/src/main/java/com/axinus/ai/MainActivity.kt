@@ -96,6 +96,9 @@ class MainActivity : AppCompatActivity() {
         fun gestureOn(): Boolean = GestureService.running
 
         @JavascriptInterface
+        fun gestureErr(): String = getSharedPreferences("axinus", MODE_PRIVATE).getString("gest_err", "") ?: ""
+
+        @JavascriptInterface
         fun gestureToggle() {
             runOnUiThread {
                 if (GestureService.running) {
