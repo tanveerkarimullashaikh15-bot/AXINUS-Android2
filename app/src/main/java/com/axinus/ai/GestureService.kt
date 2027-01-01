@@ -63,6 +63,8 @@ class GestureService : LifecycleService() {
     private var poseSince = 0L
     private var cool = 0L
     private var holdFired = false
+    private var cand = ""
+    private var candN = 0
     private val trail = ArrayList<Pair<Long, Float>>()
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) { stopSelf() }
@@ -174,12 +176,16 @@ class GestureService : LifecycleService() {
     private fun ext(l: List<NormalizedLandmark>, tip: Int, pip: Int): Boolean = dist(l[0], l[tip]) > dist(l[0], l[pip]) * 1.12f
 
     private fun onHand(l: List<NormalizedLandmark>?, now: Long) {
-        if (l == null || l.size < 21) { curPose = ""; trail.clear(); note("Haath nahi dikh raha (frame me lao, roshni check karo)"); return }
+        if (l == null || l.size < 21) { curPose = ""; cand = ""; candN = 0; trail.clear(); note("Haath nahi dikh raha (frame me lao, roshni check karo)"); return }
         val n = listOf(Pair(8, 6), Pair(12, 10), Pair(16, 14), Pair(20, 18)).count { ext(l, it.first, it.second) }
         val thumbExt = dist(l[4], l[17]) > dist(l[3], l[17]) * 1.08f
-        val thumbUp = n == 0 && thumbExt && l[4].y() < l[3].y() - 0.02f && l[4].y() < l[5].y()
+        val sc = dist(l[0], l[9])   // palm length: makes every threshold independent of how far the hand is
+        val thumbUp = n == 0 && thumbExt && (l[5].y() - l[4].y()) > 0.35f * sc
         val onlyIndex = ext(l, 8, 6) && !ext(l, 12, 10) && !ext(l, 16, 14) && !ext(l, 20, 18)
-        val pose = when { n >= 4 -> "open"; thumbUp -> "thumb"; n == 0 -> "fist"; onlyIndex -> "point"; else -> "other" }
+        val raw = when { n >= 4 -> "open"; thumbUp -> "thumb"; n == 0 && !thumbExt -> "fist"; onlyIndex -> "point"; else -> "other" }
+        if (raw == cand) candN++ else { cand = raw; candN = 1 }
+        val pose = if (candN >= 3) cand else curPose      // same sign for 3 frames (~0.2 s) before it counts: kills flicker
+        if (pose.isEmpty()) return
         if (pose != curPose) { curPose = pose; poseSince = now; holdFired = false }
         note("Haath dikha: " + (when (pose) { "open" -> "khula haath"; "fist" -> "mutthi"; "point" -> "ek ungli"; "thumb" -> "thumbs-up"; else -> "koi sign nahi" }))
         val y = l[9].y()
@@ -192,17 +198,17 @@ class GestureService : LifecycleService() {
                 if (!holdFired && now - poseSince > 2000 && mx - mn < 0.06f) { holdFired = true; fire("pause") }
             }
             "point" -> {   // index finger only: pointing UP = scroll up, pointing DOWN = scroll down (repeats while held)
-                val d = l[8].y() - l[5].y()
-                if (now - poseSince > 350 && abs(d) > 0.08f) fire(if (d < 0) "up" else "down")
+                val d = l[8].y() - l[5].y(); val fl = dist(l[5], l[8])
+                if (now - poseSince > 350 && abs(d) > 0.6f * fl) fire(if (d < 0) "up" else "down")
             }
-            "fist" -> if (!holdFired && now - poseSince > 500) { holdFired = true; fire("back") }
+            "fist" -> if (!holdFired && now - poseSince > 700) { holdFired = true; fire("back") }
             "thumb" -> if (!holdFired && now - poseSince > 600) { holdFired = true; fire("like") }
         }
     }
 
     private fun fire(g: String) {
         val now = SystemClock.uptimeMillis()
-        cool = now + (if (g == "up" || g == "down") 1200L else 2200L); lastFire = now
+        cool = now + (if (g == "up" || g == "down") 1200L else 2500L); lastFire = now
         main.post {
             try {
                 val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
