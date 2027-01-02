@@ -73,6 +73,27 @@ class MainActivity : AppCompatActivity() {
         web.loadDataWithBaseURL("https://axinus.local/", h, "text/html", "utf-8", null)
     }
 
+    private var focusReq: android.media.AudioFocusRequest? = null
+    /** while the voice session is on, ask other apps (YouTube/Shorts) to lower or pause their sound so the mic hears Sir, not the video */
+    private fun duckOthers(on: Boolean) {
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+            if (on) {
+                if (focusReq != null) return
+                val r = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setOnAudioFocusChangeListener { }.build()
+                focusReq = r
+                am.requestAudioFocus(r)
+            } else {
+                focusReq?.let { am.abandonAudioFocusRequest(it) }
+                focusReq = null
+            }
+        } catch (e: Exception) { }
+    }
+
     inner class Bridge {
         @JavascriptInterface
         fun retry() { runOnUiThread { offline = false; retried = false; resolveAndLoad(false) } }
@@ -117,10 +138,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun voiceOn() {
             WakeService.inst?.pauseListen()
+            duckOthers(true)
         }
 
         @JavascriptInterface
         fun voiceOff() {
+            duckOthers(false)
             WakeService.inst?.startListening()
         }
 
